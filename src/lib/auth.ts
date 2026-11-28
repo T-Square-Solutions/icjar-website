@@ -1,0 +1,79 @@
+import { SignJWT, jwtVerify } from "jose";
+import bcrypt from "bcryptjs";
+import { cookies } from "next/headers";
+
+export type UserRole = "SUPER_ADMIN" | "ADMIN" | "EDITOR";
+
+export interface SessionPayload {
+  userId: string;
+  email: string;
+  name: string;
+  role: UserRole;
+}
+
+const COOKIE_NAME = "icjar_session";
+
+function getJwtSecret(): Uint8Array {
+  const secret = process.env.JWT_SECRET || "icjar-dev-secret-change-in-production-9f8e7d6c5b4a3210";
+  return new TextEncoder().encode(secret);
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  return bcrypt.hash(password, 12);
+}
+
+export async function verifyPassword(password: string, hash: string): Promise<boolean> {
+  return bcrypt.compare(password, hash);
+}
+
+export async function createSessionToken(payload: SessionPayload): Promise<string> {
+  return new SignJWT({ ...payload })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("7d")
+    .sign(getJwtSecret());
+}
+
+export async function verifySessionToken(token: string): Promise<SessionPayload | null> {
+  try {
+    const { payload } = await jwtVerify(token, getJwtSecret());
+    if (!payload.userId || !payload.email || !payload.role) return null;
+    return {
+      userId: String(payload.userId),
+      email: String(payload.email),
+      name: String(payload.name || ""),
+      role: payload.role as UserRole,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function getSession(): Promise<SessionPayload | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(COOKIE_NAME)?.value;
+  if (!token) return null;
+  return verifySessionToken(token);
+}
+
+export async function setSessionCookie(payload: SessionPayload): Promise<void> {
+  const token = await createSessionToken(payload);
+  const cookieStore = await cookies();
+  cookieStore.set(COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 7,
+  });
+}
+
+export async function clearSessionCookie(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.delete(COOKIE_NAME);
+}
+
+export function hasRole(userRole: UserRole, allowedRoles: UserRole[]): boolean {
+  return allowedRoles.includes(userRole);
+}
+

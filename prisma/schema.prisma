@@ -1,0 +1,239 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("EDITOR") // SUPER_ADMIN | ADMIN | EDITOR
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  timetables    PrayerTimetable[]
+  announcements Announcement[]
+  auditLogs     AuditLog[]
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  userEmail  String
+  action     String
+  entityType String
+  entityId   String?
+  details    String?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model SiteSettings {
+  id                 String   @id @default("default")
+  centreName         String   @default("Islamic Center (Configure in Setup)")
+  shortName          String   @default("Masjid")
+  tagline            String   @default("A welcoming place of worship, learning, and community.")
+  logoUrl            String?
+  heroImageUrl       String   @default("")
+  heroVideoUrl       String   @default("")
+  address            String   @default("Address pending configuration")
+  city               String   @default("")
+  state              String   @default("")
+  zip                String   @default("")
+  phone              String   @default("")
+  email              String   @default("")
+  googleMapsUrl      String   @default("")
+  googleMapsEmbedUrl String   @default("")
+  timezone           String   @default("America/Chicago")
+  facebookUrl        String   @default("")
+  instagramUrl       String   @default("")
+  youtubeUrl         String   @default("")
+  twitterUrl         String   @default("")
+  aboutSummary       String   @default("")
+  missionStatement   String   @default("")
+  visionStatement    String   @default("")
+  historyText        String   @default("")
+  donationEnabled    Boolean  @default(true)
+  primaryDonateUrl   String   @default("/donations")
+  isSetupComplete    Boolean  @default(false)
+  aladhanCity        String   @default("Jonesboro")
+  aladhanCountry     String   @default("US")
+  aladhanMethod      Int      @default(2)
+  copyrightText      String   @default("")
+  updatedAt          DateTime @updatedAt
+}
+
+model PrayerTimetable {
+  id           String    @id @default(cuid())
+  title        String
+  month        Int       // 1-12
+  year         Int
+  fileUrl      String
+  fileName     String
+  fileType     String    // image/jpeg | image/png | application/pdf
+  fileSize     Int
+  orientation  String    @default("PORTRAIT") // PORTRAIT | LANDSCAPE
+  status       String    @default("PUBLISHED") // DRAFT | SCHEDULED | PUBLISHED | ARCHIVED
+  publishAt    DateTime  @default(now())
+  isCurrent    Boolean   @default(false)
+  uploadedById String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  uploadedBy User? @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([year, month])
+  @@index([status, isCurrent])
+}
+
+model PrayerTiming {
+  id         String   @id @default(cuid())
+  name       String
+  category   String   @default("DAILY") // DAILY | JUMUAH | SPECIAL | RAMADAN
+  adhanTime  String   @default("")
+  iqamahTime String   @default("")
+  notes      String   @default("")
+  sortOrder  Int      @default(0)
+  isActive   Boolean  @default(true)
+  updatedAt  DateTime @updatedAt
+}
+
+model RamadanEidConfig {
+  id                    String    @id @default(cuid())
+  type                  String    // RAMADAN | EID_UL_FITR | EID_UL_ADHA | EID_PARTY
+  title                 String
+  hijriYear             String    @default("")
+  startDate             DateTime?
+  endDate               DateTime?
+  confirmationStatus    String    @default("TENTATIVE") // TENTATIVE | CONFIRMED
+  firstTaraweehDate     DateTime?
+  firstTaraweehTime     String    @default("")
+  dailyTaraweehInfo     String    @default("")
+  iftarInfo             String    @default("")
+  specialProgrammes     String    @default("")
+  donationCampaignTitle String    @default("")
+  donationCampaignUrl   String    @default("")
+  prayerSessionsJson    String    @default("[]")
+  parkingInfo           String    @default("")
+  specialInstructions   String    @default("")
+  partyDate             DateTime?
+  partyStartTime        String    @default("")
+  partyEndTime          String    @default("")
+  partyVenue            String    @default("")
+  partyDescription      String    @default("")
+  partyRegistrationUrl  String    @default("")
+  familyInfo            String    @default("")
+  flyerUrl              String?
+  isActive              Boolean   @default(true)
+  isArchived            Boolean   @default(false)
+  expiresAt             DateTime?
+  showCountdown         Boolean   @default(true)
+  updatedAt             DateTime  @updatedAt
+  createdAt             DateTime  @default(now())
+}
+
+model Announcement {
+  id         String    @id @default(cuid())
+  title      String
+  content    String
+  category   String    @default("GENERAL") // GENERAL | RAMADAN | EID | PRAYER_CHANGE | URGENT
+  priority   String    @default("NORMAL") // NORMAL | HIGH | URGENT
+  isPinned   Boolean   @default(false)
+  imageUrl   String?
+  publishAt  DateTime  @default(now())
+  expiresAt  DateTime?
+  status     String    @default("PUBLISHED") // DRAFT | SCHEDULED | PUBLISHED | ARCHIVED
+  authorId   String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([status, isPinned])
+}
+
+model Event {
+  id              String   @id @default(cuid())
+  title           String
+  description     String
+  category        String   @default("Community")
+  eventDate       DateTime
+  startTime       String   @default("")
+  endTime         String   @default("")
+  venue           String   @default("")
+  googleMapsUrl   String   @default("")
+  imageUrl        String?
+  registrationUrl String   @default("")
+  contactInfo     String   @default("")
+  status          String   @default("PUBLISHED") // DRAFT | PUBLISHED | ARCHIVED
+  isFeatured      Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([eventDate, status])
+}
+
+model Service {
+  id           String   @id @default(cuid())
+  title        String
+  description  String
+  iconName     String   @default("HeartHandshake")
+  scheduleInfo String   @default("")
+  contactInfo  String   @default("")
+  sortOrder    Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model DonationCategory {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  goalAmount  String   @default("")
+  donationUrl String   @default("")
+  iconName    String   @default("Heart")
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model GalleryItem {
+  id         String    @id @default(cuid())
+  title      String
+  category   String    @default("Community")
+  imageUrl   String
+  caption    String    @default("")
+  eventDate  DateTime?
+  isFeatured Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+}
+
+model PageContent {
+  id        String   @id @default(cuid())
+  slug      String   @unique // about | education | services | ramadan-eid | contact
+  title     String
+  subtitle  String   @default("")
+  content   String   @default("")
+  updatedAt DateTime @updatedAt
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  phone     String   @default("")
+  subject   String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
