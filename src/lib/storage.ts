@@ -120,8 +120,11 @@ export async function saveUploadedFile(
     .slice(0, 40) || "file";
   const storedName = `${Date.now()}-${uniqueId}-${safeBase}${ext}`;
 
-  // Use Vercel Blob in production when BLOB_READ_WRITE_TOKEN is configured
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
+  // Use Vercel Blob in production when BLOB_READ_WRITE_TOKEN or BLOB_STORE_ID (OIDC) is configured
+  const useVercelBlob = Boolean(
+    process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID
+  );
+  if (useVercelBlob) {
     const blob = await put(`uploads/${storedName}`, buffer, {
       access: "public",
       contentType: mimeType,
@@ -133,6 +136,12 @@ export async function saveUploadedFile(
       fileType: mimeType,
       fileSize: file.size,
     };
+  }
+
+  if (process.env.VERCEL) {
+    throw new Error(
+      "File storage is not configured on Vercel. Create a Blob Store in Vercel Dashboard -> Storage and connect it to this project, then redeploy."
+    );
   }
 
   // Fallback to local disk for local development
@@ -151,7 +160,10 @@ export async function saveUploadedFile(
 
 export async function deleteUploadedFile(fileUrl: string | null | undefined): Promise<void> {
   if (!fileUrl) return;
-  if (fileUrl.startsWith("http") && process.env.BLOB_READ_WRITE_TOKEN) {
+  const useVercelBlob = Boolean(
+    process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID
+  );
+  if (fileUrl.startsWith("http") && useVercelBlob) {
     try {
       await del(fileUrl);
     } catch {
